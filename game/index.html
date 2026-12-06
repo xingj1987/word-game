@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MORPH — One Letter at a Time</title>
+<style>
+  :root{
+    --ink:#141824; --ink2:#1c2133; --panel:#232a42; --panel2:#2a3252;
+    --cream:#f5efe0; --cream2:#e9dfc8; --amber:#f2b544; --amber2:#ffcf6e;
+    --teal:#39c2a5; --teal2:#5fe0c3; --coral:#e5534b; --muted:#9aa3bd;
+    --text:#eef1f8; --tile:#f5efe0; --tile-ink:#232946;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; background:#0d1019; overflow:hidden;}
+  body{font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif; color:var(--text);}
+  #stage{height:100%; display:flex; flex-direction:column;
+    background:radial-gradient(1100px 620px at 50% -10%, #2a3252 0%, var(--ink2) 55%, var(--ink) 100%);}
+  /* ---------- top bar ---------- */
+  #topbar{display:flex; align-items:center; gap:18px; padding:12px 22px;
+    background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0)); border-bottom:1px solid rgba(255,255,255,.08);}
+  .logo{font-size:30px; font-weight:900; letter-spacing:3px; color:var(--cream);}
+  .logo b{color:var(--amber);}
+  .logo small{display:block; font-size:10.5px; letter-spacing:2.6px; color:var(--muted); font-weight:700; margin-top:-3px;}
+  .stat{background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:10px; padding:5px 12px; text-align:center; min-width:96px;}
+  .stat .k{font-size:9.5px; letter-spacing:2px; color:var(--muted); font-weight:800;}
+  .stat .v{font-size:21px; font-weight:900; color:var(--cream); line-height:1.05;}
+  .stat .v.amber{color:var(--amber2);}
+  #hearts{font-size:21px; letter-spacing:3px; color:var(--coral); min-width:96px; text-align:center;}
+  #hearts .lost{color:#3a4160;}
+  #pips{display:flex; gap:7px; margin-left:auto;}
+  .pip{width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:14px; background:rgba(255,255,255,.07); color:var(--muted); border:1px solid rgba(255,255,255,.1);}
+  .pip.now{background:var(--amber); color:#241a05; border-color:var(--amber2); box-shadow:0 0 14px rgba(242,181,68,.45);}
+  .pip.done{background:var(--teal); color:#06231c; border-color:var(--teal2);}
+  .pip.failed{background:#4a2430; color:#ff9a93; border-color:#7a3542;}
+  /* ---------- layout ---------- */
+  #main{flex:1; display:flex; gap:16px; padding:16px 22px 8px; min-height:0;}
+  #ladderCol{width:300px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:12px 12px 8px; display:flex; flex-direction:column;}
+  #ladderCol h3{font-size:11px; letter-spacing:2.4px; color:var(--muted); font-weight:800; margin-bottom:8px;}
+  #rungs{display:flex; flex-direction:column; gap:6px; overflow-y:auto;}
+  .rungRow{display:flex; align-items:center; gap:8px;}
+  .rungRow .n{width:20px; text-align:right; font-size:11px; color:var(--muted); font-weight:800;}
+  .rungRow .pts{font-size:11.5px; color:var(--amber2); font-weight:800; margin-left:auto;}
+  .miniTiles{display:flex; gap:3px;}
+  .mt{width:26px; height:30px; border-radius:6px; background:var(--tile); color:var(--tile-ink);
+    display:flex; align-items:center; justify-content:center; font-weight:900; font-size:16px; box-shadow:0 2px 0 #cbbd97;}
+  .mt.lock{background:var(--teal); color:#06231c; box-shadow:0 2px 0 #22705d;}
+  .mt.changed{outline:2px solid var(--amber); outline-offset:-2px;}
+  .rungRow.ghost .mt{background:transparent; border:2px dashed #4a5478; color:#66719a; box-shadow:none;}
+  .rungRow.ghost .n{color:#4a5478;}
+  #targetPin{margin-top:8px; border-top:1px dashed rgba(255,255,255,.14); padding-top:9px;}
+  #targetPin .lab{font-size:10px; letter-spacing:2.2px; color:var(--amber2); font-weight:800; margin-bottom:5px;}
+  /* ---------- play column ---------- */
+  #playCol{flex:1; display:flex; flex-direction:column; align-items:center;}
+  #goalLine{display:flex; align-items:center; gap:14px; margin-top:2px;}
+  #goalLine .arrow{font-size:26px; color:var(--amber); font-weight:900;}
+  .wordTiles{display:flex; gap:7px;}
+  .wt{width:56px; height:64px; border-radius:11px; background:var(--tile); color:var(--tile-ink);
+    display:flex; align-items:center; justify-content:center; font-weight:900; font-size:30px;
+    box-shadow:0 4px 0 #cbbd97, 0 8px 16px rgba(0,0,0,.35);}
+  .wt.target{background:var(--panel2); color:var(--cream); box-shadow:0 4px 0 #161b2e; border:1px solid rgba(255,255,255,.14);}
+  .wt.target.lock{background:var(--teal); color:#06231c; border-color:var(--teal2); box-shadow:0 4px 0 #22705d;}
+  .wt.edit{cursor:pointer;}
+  .wt.edit.sel{outline:3px solid var(--amber); outline-offset:2px;}
+  .wt.edit.changed{background:var(--amber2); box-shadow:0 4px 0 #b57f22, 0 8px 16px rgba(0,0,0,.35);}
+  .wt.edit.lockedNow{box-shadow:0 4px 0 #22705d, 0 0 0 2px var(--teal2), 0 8px 16px rgba(0,0,0,.35);}
+  #editLabel{margin-top:14px; font-size:12px; letter-spacing:2px; color:var(--muted); font-weight:800;}
+  #editRow{margin-top:8px;}
+  #hintGhost{height:24px; margin-top:6px; font-size:15px; color:var(--teal2); font-weight:800; letter-spacing:1px;}
+  #msg{min-height:26px; margin-top:2px; font-size:16.5px; font-weight:700; color:var(--cream); text-align:center;}
+  #msg.bad{color:#ff9a93;}
+  #msg.good{color:var(--teal2);}
+  #timerWrap{width:min(560px, 90%); margin-top:8px;}
+  #timerBar{height:10px; border-radius:6px; background:rgba(255,255,255,.09); overflow:hidden;}
+  #timerFill{height:100%; width:100%; background:linear-gradient(90deg, var(--teal), var(--teal2)); border-radius:6px;}
+  #timerFill.low{background:linear-gradient(90deg, #c0392b, var(--coral));}
+  #timerText{display:flex; justify-content:space-between; font-size:11px; letter-spacing:1.6px; color:var(--muted); font-weight:800; margin-top:4px;}
+  #timerText b{color:var(--cream);}
+  #buttons{display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; justify-content:center;}
+  button{font-family:inherit; cursor:pointer; border:none;}
+  .btnMain{background:linear-gradient(180deg, var(--amber2), var(--amber)); color:#241a05; font-weight:900;
+    font-size:16px; letter-spacing:1px; padding:13px 26px; border-radius:12px; box-shadow:0 4px 0 #b57f22, 0 10px 20px rgba(0,0,0,.35);}
+  .btnMain:active{transform:translateY(2px); box-shadow:0 2px 0 #b57f22;}
+  .btnSub{background:rgba(255,255,255,.07); color:var(--cream); font-weight:800; font-size:13px; letter-spacing:.6px;
+    padding:13px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.14);}
+  .btnSub:disabled{opacity:.38; cursor:default;}
+  .btnSub.armed{background:var(--amber); color:#241a05;}
+  .bigBtn{font-size:19px; padding:16px 40px; margin-top:22px;}
+  /* ---------- side column ---------- */
+  #sideCol{width:280px; display:flex; flex-direction:column; gap:12px;}
+  .card{background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:12px 14px;}
+  .card h3{font-size:11px; letter-spacing:2.4px; color:var(--muted); font-weight:800; margin-bottom:6px;}
+  .card p{font-size:13.5px; line-height:1.5; color:#d7dcea;}
+  .teal{color:var(--teal2); font-weight:800;}
+  .amb{color:var(--amber2); font-weight:800;}
+  #comboBig{font-size:38px; font-weight:900; color:var(--amber2); line-height:1;}
+  #comboSub{font-size:12.5px; color:var(--muted); margin-top:4px; line-height:1.45;}
+  #comboMeter{height:8px; border-radius:5px; background:rgba(255,255,255,.09); margin-top:8px; overflow:hidden;}
+  #comboFill{height:100%; width:0%; background:linear-gradient(90deg, var(--amber), var(--amber2));}
+  /* ---------- keyboard ---------- */
+  #kb{display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 0 14px;}
+  .kbRow{display:flex; gap:6px;}
+  .key{min-width:44px; height:46px; padding:0 10px; border-radius:9px; background:rgba(255,255,255,.08);
+    color:var(--cream); font-weight:900; font-size:16px; border:1px solid rgba(255,255,255,.1);}
+  .key:active{background:var(--amber); color:#241a05;}
+  .key.wide{min-width:96px; font-size:13px; letter-spacing:1px;}
+  /* ---------- overlays ---------- */
+  .overlay{position:absolute; inset:0; background:rgba(10,13,22,.86); display:flex; align-items:center; justify-content:center; z-index:10;}
+  .overlay.hidden{display:none;}
+  .sheet{background:linear-gradient(180deg, #262f4d, #1c2338); border:1px solid rgba(255,255,255,.12); border-radius:20px;
+    padding:30px 36px; max-width:760px; width:min(92vw, 760px); text-align:center; box-shadow:0 30px 60px rgba(0,0,0,.5);}
+  .sheet h1{font-size:56px; font-weight:900; letter-spacing:6px; color:var(--cream);}
+  .sheet h1 b{color:var(--amber);}
+  .tag{font-size:16.5px; color:#d7dcea; margin-top:6px;}
+  #example{display:flex; align-items:center; justify-content:center; gap:12px; margin:22px 0 6px; flex-wrap:wrap;}
+  #example .arr{font-size:22px; color:var(--amber); font-weight:900;}
+  .rules{display:flex; gap:12px; margin-top:20px; text-align:left;}
+  .rule{flex:1; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09); border-radius:12px; padding:12px 14px;}
+  .rule h4{font-size:12px; letter-spacing:2px; color:var(--amber2); font-weight:900; margin-bottom:6px;}
+  .rule p{font-size:13px; line-height:1.55; color:#d7dcea;}
+  #rankBig{font-size:110px; font-weight:900; color:var(--amber2); line-height:1.05; text-shadow:0 6px 0 #b57f22;}
+  #rankName{font-size:20px; font-weight:900; letter-spacing:1px; color:var(--cream);}
+  #resultRows{margin:18px auto 4px; max-width:520px; text-align:left;}
+  .resRow{display:flex; justify-content:space-between; gap:10px; padding:7px 10px; border-bottom:1px solid rgba(255,255,255,.08); font-size:14.5px;}
+  .resRow .ok{color:var(--teal2); font-weight:800;}
+  .resRow .no{color:#ff9a93; font-weight:800;}
+  #finalScore{font-size:22px; font-weight:900; letter-spacing:1px; margin-top:14px; color:var(--cream);}
+  #finalScore span{color:var(--amber2);}
+  #floatPts{position:absolute; font-size:26px; font-weight:900; color:var(--amber2); opacity:0; pointer-events:none; z-index:5;}
+  .shake{animation:shk .3s;}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  @media (max-width: 980px){
+    #sideCol{display:none;} #ladderCol{width:230px;}
+    .wt{width:46px; height:54px; font-size:24px;}
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar">
+    <div class="logo">M<b>O</b>RPH<small>ONE LETTER AT A TIME</small></div>
+    <div class="stat"><div class="k">SCORE</div><div class="v amber" id="uiScore">0</div></div>
+    <div class="stat"><div class="k">BEST</div><div class="v" id="uiBest">0</div></div>
+    <div id="hearts" title="Hearts"></div>
+    <div id="pips"></div>
+  </div>
+  <div id="main">
+    <div id="ladderCol">
+      <h3>THE LADDER</h3>
+      <div id="rungs"></div>
+      <div id="targetPin">
+        <div class="lab">TARGET WORD</div>
+        <div class="wordTiles" id="targetTiles"></div>
+      </div>
+    </div>
+    <div id="playCol">
+      <div id="goalLine">
+        <div class="wordTiles" id="startTiles"></div>
+        <div class="arrow">&#10132;</div>
+        <div class="wordTiles" id="goalTiles"></div>
+      </div>
+      <div id="editLabel">CHANGE ONE LETTER &mdash; CLICK A TILE, THEN TYPE</div>
+      <div id="editRow"><div class="wordTiles" id="editTiles"></div></div>
+      <div id="hintGhost"></div>
+      <div id="msg">Turn the start word into the target, one letter per rung.</div>
+      <div id="timerWrap">
+        <div id="timerBar"><div id="timerFill"></div></div>
+        <div id="timerText"><span>LADDER CLOCK</span><span><b id="uiTime">60</b>s &middot; par <b id="uiPar">3</b> rungs</span></div>
+      </div>
+      <div id="buttons">
+        <button class="btnMain" id="btnSubmit">SUBMIT RUNG &#9166;</button>
+        <button class="btnSub" id="btnWild">WILD &times;2 LETTERS &minus;75</button>
+        <button class="btnSub" id="btnHint">HINT &minus;40</button>
+        <button class="btnSub" id="btnGiveUp">GIVE UP</button>
+      </div>
+    </div>
+    <div id="sideCol">
+      <div class="card">
+        <h3>ECHO COMBO</h3>
+        <div id="comboBig">&times;1.0</div>
+        <div id="comboSub">Lock a letter that matches the target to start an echo.</div>
+        <div id="comboMeter"><div id="comboFill"></div></div>
+      </div>
+      <div class="card">
+        <h3>HOW IT WORKS</h3>
+        <p>Each rung changes <b>exactly one letter</b> and must be a real word. Letters that land on the target <span class="teal">lock green</span> and feed your <span class="amb">Echo combo</span>. Finish at par for a bonus &mdash; but the clock is ticking.</p>
+      </div>
+      <div class="card">
+        <h3>THIS LADDER</h3>
+        <div id="ladderInfo"></div>
+      </div>
+    </div>
+  </div>
+  <div id="kb"></div>
+  <div id="floatPts">+100</div>
+
+  <div class="overlay" id="titleScreen">
+    <div class="sheet">
+      <h1>M<b>O</b>RPH</h1>
+      <div class="tag">One letter at a time. Five ladders. <b>Beat the clock.</b></div>
+      <div id="example"></div>
+      <div class="rules">
+        <div class="rule"><h4>THE TWIST</h4><p>Turn the start word into the target changing <b>one letter per rung</b> &mdash; every rung must be a real word. No guessing the answer: you <b>build the bridge</b> yourself, word by word.</p></div>
+        <div class="rule"><h4>ECHO COMBO</h4><p>A letter that lands where the target wants it <span class="teal">locks green</span>. Chain locking rungs to raise your multiplier up to <b>&times;3.0</b> &mdash; unlock a letter and the echo dies.</p></div>
+        <div class="rule"><h4>SCORE &amp; SURVIVE</h4><p>Finish at <b>par</b> for a bonus, bank leftover seconds, spend one <b>Wild</b> (change two letters) or a <b>Hint</b> when stuck. Time out and you lose a heart. Three hearts, five ladders.</p></div>
+      </div>
+      <button class="btnMain bigBtn" id="btnStart">START CLIMBING</button>
+      <div class="tag" style="margin-top:12px; font-size:13px;">Keyboard: type letters &middot; &#8592;&#8594; pick tile &middot; Enter submits &middot; or click everything</div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="resultScreen">
+    <div class="sheet">
+      <div class="tag" id="resultTitle">ALL FIVE LADDERS CLIMBED</div>
+      <div id="rankBig">S</div>
+      <div id="rankName">Master Morphologist</div>
+      <div id="resultRows"></div>
+      <div id="finalScore">FINAL SCORE <span>0</span></div>
+      <button class="btnMain bigBtn" id="btnAgain">CLIMB AGAIN</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/ui.js"></script>
+</body>
+</html>
